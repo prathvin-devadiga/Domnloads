@@ -1,0 +1,265 @@
+==================================================================
+EXP: APT NETWORK TRAFFIC CAPTURE AND FORENSIC ANALYSIS
+==================================================================
+
+1. AIM
+--------------------------
+To capture and analyse network traffic and simulate
+APT-related activities using Kali Linux, tcpdump,
+Wireshark, TShark, NetworkMiner and Snort.
+
+2. OBJECTIVES
+--------------------------
+- Identify network interfaces.
+- Capture network packets.
+- Simulate different stages of an APT attack.
+- Analyse captured traffic using Wireshark.
+- Extract network information using NetworkMiner.
+- Detect suspicious activities using Snort.
+
+3. TOOLS REQUIRED
+--------------------------
+1. Kali Linux
+2. VirtualBox
+3. Nmap
+4. tcpdump
+5. Wireshark
+6. TShark
+7. NetworkMiner
+8. Snort 3
+9. Python 3
+
+4. INSTALL REQUIRED TOOLS
+--------------------------
+Update the system:
+
+    sudo apt update
+
+Install the tools:
+
+    sudo apt install -y nmap tcpdump wireshark tshark snort python3
+
+Check installations:
+
+    snort -V
+    wireshark --version
+    tcpdump --version
+
+5. IDENTIFY NETWORK INTERFACE
+--------------------------
+Execute:
+
+    ip -brief address
+
+Identify the active network interface.
+
+Create a working directory:
+
+    mkdir -p ~/apt_lab
+    cd ~/apt_lab
+
+6. START LOCAL HTTP SERVER
+--------------------------
+Create a sample webpage:
+
+    mkdir -p ~/apt_lab/webroot
+    echo "<h1>APT Forensics Lab</h1>" > ~/apt_lab/webroot/index.html
+
+Start the local HTTP server:
+
+    cd ~/apt_lab/webroot
+    python3 -m http.server 8080
+
+Keep this terminal running.
+
+7. CAPTURE NETWORK TRAFFIC
+--------------------------
+Open another terminal.
+
+Start packet capture:
+
+    sudo tcpdump -i any -s 0 -w ~/apt_lab/apt_capture.pcap
+
+Keep the capture running.
+
+8. SIMULATE APT ACTIVITIES
+--------------------------
+Open another terminal.
+
+PHASE 1: RECONNAISSANCE
+
+    nmap -sV -p 8080 127.0.0.1
+
+This identifies the local HTTP service.
+
+PHASE 2: INITIAL ACCESS SIMULATION
+
+    curl -A "APT-Sim-Lab" "http://127.0.0.1:8080/index.html?id=1%27"
+
+This generates a simulated suspicious HTTP request.
+
+PHASE 3: COMMAND AND CONTROL SIMULATION
+
+    for i in {1..6}; do
+        curl -s "http://127.0.0.1:8080/beacon?id=$i" > /dev/null
+        sleep 5
+    done
+
+This generates repeated HTTP requests.
+
+PHASE 4: DATA TRANSFER SIMULATION
+
+    echo "CONFIDENTIAL_LAB_DATA" > /tmp/lab_data.txt
+
+    curl -X POST --data-binary @/tmp/lab_data.txt http://127.0.0.1:8080/upload
+
+This generates an HTTP POST request for traffic analysis.
+
+NOTE: The basic Python HTTP server does not process
+POST uploads, but the request can still be captured.
+
+9. STOP PACKET CAPTURE
+--------------------------
+Return to the tcpdump terminal.
+
+Press:
+
+    CTRL + C
+
+The captured file is:
+
+    ~/apt_lab/apt_capture.pcap
+
+Check the file:
+
+    ls -lh ~/apt_lab/apt_capture.pcap
+
+IMPORTANT:
+Use the original PCAP file directly.
+No Scapy packet conversion is required.
+
+10. ANALYSE TRAFFIC USING WIRESHARK
+--------------------------
+Open the capture:
+
+    wireshark ~/apt_lab/apt_capture.pcap
+
+Apply these display filters:
+
+HTTP traffic:
+
+    http
+
+TCP traffic:
+
+    tcp
+
+HTTP requests:
+
+    http.request
+
+POST requests:
+
+    http.request.method == "POST"
+
+Observe source IP, destination IP, protocol and timestamps.
+
+11. ANALYSE USING TSHARK
+--------------------------
+Display HTTP requests:
+
+    tshark -r ~/apt_lab/apt_capture.pcap -Y "http.request"
+
+Display packet information:
+
+    tshark -r ~/apt_lab/apt_capture.pcap -T fields -e frame.number -e ip.src -e ip.dst -e _ws.col.Protocol
+
+Save packet details:
+
+    tshark -r ~/apt_lab/apt_capture.pcap -T fields -e frame.time -e ip.src -e ip.dst -e _ws.col.Protocol > ~/apt_lab/timeline.txt
+
+12. CREATE SNORT RULES
+--------------------------
+Create a rules file:
+
+    cd ~/apt_lab
+    nano local_apt.rules
+
+Paste the following rules:
+
+    alert tcp any any -> any 8080 (msg:"APT-SIM HTTP Request"; flow:to_server,established; content:"GET"; http_method; sid:1000001; rev:1;)
+
+    alert tcp any any -> any 8080 (msg:"APT-SIM Suspicious SQLi Request"; flow:to_server,established; content:"%27"; http_uri; sid:1000002; rev:1;)
+
+    alert tcp any any -> any 8080 (msg:"APT-SIM Beacon Request"; flow:to_server,established; content:"beacon"; http_uri; sid:1000003; rev:1;)
+
+    alert tcp any any -> any 8080 (msg:"APT-SIM HTTP POST Request"; flow:to_server,established; content:"POST"; http_method; sid:1000004; rev:1;)
+
+Save using CTRL + O, Enter and CTRL + X.
+
+13. VALIDATE SNORT CONFIGURATION
+--------------------------
+Find the configuration file:
+
+    CONF=$(find /etc /usr/local/etc -name snort.lua 2>/dev/null | head -n 1)
+
+Check the configuration path:
+
+    echo "$CONF"
+
+Validate the configuration and rules:
+
+    sudo snort -T -c "$CONF" -R ~/apt_lab/local_apt.rules
+
+14. RUN SNORT ON CAPTURED TRAFFIC
+--------------------------
+Execute:
+
+    sudo snort -c "$CONF" -R ~/apt_lab/local_apt.rules -r ~/apt_lab/apt_capture.pcap -A alert_fast
+
+Snort reads the original packet capture and checks
+the traffic against the custom detection rules.
+
+Observation:
+
+Snort generates alerts when captured traffic matches
+the configured detection rules.
+
+15. ANALYSE USING NETWORKMINER
+--------------------------
+Download NetworkMiner from:
+
+    https://www.netresec.com/?page=NetworkMiner
+
+Extract the downloaded archive.
+
+Open NetworkMiner and load:
+
+    ~/apt_lab/apt_capture.pcap
+
+Observe extracted hosts, sessions and network information.
+
+16. SECURITY RECOMMENDATIONS
+--------------------------
+- Use a firewall to protect network services.
+- Update operating systems and applications.
+- Monitor unusual network connections.
+- Detect suspicious HTTP requests.
+- Restrict unnecessary open ports.
+- Use IDS and SIEM monitoring.
+- Protect sensitive information.
+
+17. RESULT
+--------------------------
+Successfully captured network traffic using tcpdump
+and analysed packets using Wireshark and TShark.
+
+Custom Snort rules were created and used to identify
+simulated suspicious HTTP activities.
+
+The experiment demonstrated network traffic capture,
+forensic analysis and intrusion detection.
+
+==================================================================
+END OF EXPERIMENT
+==================================================================

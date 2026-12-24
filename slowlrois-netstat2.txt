@@ -1,0 +1,57 @@
+SLOWLORIS + NETSTAT LAB (APACHE COMMANDS)
+
+1. INSTALL APACHE AND REQUIRED TOOLS
+
+sudo apt update
+sudo apt install apache2 net-tools curl -y
+
+
+2. START APACHE
+
+sudo service apache2 start
+
+
+3. CHECK APACHE STATUS
+
+sudo service apache2 status
+
+
+4. TEST APACHE
+
+curl -I http://127.0.0.1/
+
+
+5. CHECK APACHE CONNECTIONS
+
+sudo netstat -ant | grep ':80'
+
+
+6. COUNT CONNECTIONS ON PORT 80
+
+sudo netstat -ant | grep ':80' | wc -l
+
+
+7. CHECK CONNECTIONS USING SS
+
+sudo ss -ant | grep ':80'
+
+
+8. MONITOR CONNECTIONS CONTINUOUSLY
+
+watch -n 2 "sudo netstat -ant | grep ':80'"
+
+Press Ctrl + C to stop.
+
+
+9. TEST APACHE RESPONSE AFTER THE LAB
+
+curl -I --max-time 5 http://127.0.0.1/
+
+
+10. STOP APACHE
+
+sudo service apache2 stop
+
+
+NOTE:
+These commands configure and monitor Apache. They do not generate Slowloris attack traffic. Perform attack simulations only in an isolated, authorized lab.

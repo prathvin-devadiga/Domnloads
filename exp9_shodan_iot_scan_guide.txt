@@ -1,0 +1,118 @@
+==================================================================
+EXP 9: AUTOMATING IoT DEVICE SCANNING AND VULNERABILITY
+ASSESSMENT USING SHODAN
+==================================================================
+
+1. CREATE A SHODAN ACCOUNT
+--------------------------
+Visit https://www.shodan.io and create an account.
+Log in to access Shodan's search engine.
+
+2. PERFORM BASIC SEARCHES
+--------------------------
+Open Shodan and try these search queries:
+
+    default password
+    os:windows xp
+
+Observe the results, total count and countries.
+Take screenshots for your lab report.
+
+3. GET YOUR SHODAN API KEY
+--------------------------
+1. Log in to Shodan.
+2. Open Account Settings.
+3. Find and copy your API key.
+4. Keep the key private.
+
+4. INSTALL SHODAN LIBRARY
+--------------------------
+Create and activate a virtual environment:
+
+    python3 -m venv venv
+    source venv/bin/activate
+
+Install Shodan:
+
+    pip install shodan
+
+5. SET YOUR API KEY
+--------------------------
+In the terminal, enter:
+
+    export SHODAN_API_KEY="YOUR_API_KEY"
+
+6. CREATE PYTHON PROGRAM
+--------------------------
+Create the file:
+
+    nano shodan_scan.py
+
+Paste this code:
+import os
+import shodan
+import csv
+
+api = shodan.Shodan(os.environ["SHODAN_API_KEY"])
+
+try:
+    query = "port:22"
+    results = api.search(query)
+
+    print("Results found:", results["total"])
+
+    with open("shodan_report.csv", "w", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(["IP", "Organization", "Port", "Vulnerabilities"])
+
+        for host in results["matches"]:
+            ip = host["ip_str"]
+            org = host.get("org", "N/A")
+            port = host.get("port", "N/A")
+            vulns = ", ".join(host.get("vulns", {}).keys())
+
+            print("\nIP:", ip)
+            print("Organization:", org)
+            print("Port:", port)
+            print("Vulnerabilities:", vulns or "None")
+
+            writer.writerow([ip, org, port, vulns or "None"])
+
+    print("\nReport saved successfully!")
+
+except shodan.APIError as e:
+    print("Error:", e)
+7. RUN THE PROGRAM
+--------------------------
+Execute:
+
+    python3 shodan_scan.py
+
+8. VIEW CSV REPORT
+--------------------------
+View the generated report:
+
+    cat shodan_report.csv
+
+The CSV file contains IP addresses, organization,
+ports and available vulnerability information.
+
+9. SECURITY RECOMMENDATIONS
+--------------------------
+- Change default passwords.
+- Disable unnecessary open ports.
+- Update IoT device firmware.
+- Use firewalls and network segmentation.
+- Disable unnecessary remote access.
+- Monitor exposed devices regularly.
+
+10. RESULT
+--------------------------
+Successfully used the Shodan API with Python to search
+internet-connected services, retrieve available
+vulnerability information and export the results
+into a CSV report.
+
+==================================================================
+END OF EXPERIMENT 9
+==================================================================

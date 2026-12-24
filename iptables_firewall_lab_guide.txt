@@ -1,0 +1,179 @@
+==================================================================
+IPTABLES FIREWALL LAB EXAM GUIDE
+==================================================================
+Ubuntu VM = Target (firewall is configured here)
+Kali VM   = Attacker (tests are run from here)
+
+BASICS TO KNOW:
+- Open Terminal directly inside Ubuntu's window AND Kali's window.
+- "sudo" asks for your VM login password. Nothing shows as you type;
+  just type it and press Enter.
+- Press Ctrl + C to stop any running command.
+- Replace UBUNTU_IP, KALI_IP, and UBUNTU_USER below with your
+  actual values from Step 0.
+
+------------------------------------------------------------------
+0. NETWORK & INFO (DO FIRST)
+------------------------------------------------------------------
+In VirtualBox/VMware, set BOTH VMs' Network Adapter to the SAME:
+  "NAT Network" (best) OR "Bridged Adapter" (NOT plain "NAT").
+
+[UBUNTU] Run:
+    sudo apt update
+    ip a
+    whoami
+
+[KALI] Run:
+    sudo apt update
+    ip a
+
+Write down your 3 values (use the IP under eth0/ens33/enp0s3, NOT 127.0.0.1):
+    UBUNTU_IP   = ___________________
+    KALI_IP     = ___________________
+    UBUNTU_USER = ___________________  (output of "whoami" on Ubuntu)
+
+[KALI] Confirm both VMs can talk:
+    ping -c 3 UBUNTU_IP
+    # Must show: 3 received, 0% packet loss.
+
+------------------------------------------------------------------
+1. CHECK & RESET IPTABLES
+------------------------------------------------------------------
+[UBUNTU]
+    sudo iptables --version
+    # If not found: sudo apt install -y iptables
+
+    sudo iptables -L -v -n
+    sudo iptables -F; sudo iptables -X; sudo iptables -t nat -F; sudo iptables -t nat -X
+    sudo iptables -P INPUT ACCEPT; sudo iptables -P FORWARD ACCEPT; sudo iptables -P OUTPUT ACCEPT
+
+------------------------------------------------------------------
+2. DEFAULT POLICIES & BASIC RULES
+------------------------------------------------------------------
+[UBUNTU]
+    sudo iptables -P INPUT DROP
+    sudo iptables -P FORWARD DROP
+    sudo iptables -P OUTPUT ACCEPT
+
+    sudo iptables -A INPUT -i lo -j ACCEPT
+    sudo iptables -A OUTPUT -o lo -j ACCEPT
+    sudo iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+
+------------------------------------------------------------------
+3. ALLOW SSH, HTTP & HTTPS
+------------------------------------------------------------------
+[UBUNTU]
+    sudo apt install -y openssh-server apache2
+    sudo systemctl enable --now ssh apache2
+
+    sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT
+    sudo iptables -A INPUT -p tcp --dport 80 -j ACCEPT
+    sudo iptables -A INPUT -p tcp --dport 443 -j ACCEPT
+
+    # Optional (only if examiner tests HTTPS):
+    sudo a2ensite default-ssl && sudo a2enmod ssl && sudo systemctl reload apache2
+
+------------------------------------------------------------------
+4. BLOCK PING (ICMP)
+------------------------------------------------------------------
+[UBUNTU]
+    sudo iptables -A INPUT -p icmp --icmp-type echo-request -j DROP
+
+------------------------------------------------------------------
+5. LIMIT SSH CONNECTIONS (3/MIN)
+------------------------------------------------------------------
+[UBUNTU]
+    sudo iptables -D INPUT -p tcp --dport 22 -j ACCEPT
+    sudo iptables -A INPUT -p tcp --dport 22 -m limit --limit 3/min --limit-burst 3 -j ACCEPT
+
+------------------------------------------------------------------
+6. VIEW RULES & TEST
+------------------------------------------------------------------
+[UBUNTU]
+    sudo iptables -L -v -n --line-numbers
+
+[KALI]
+    sudo apt install -y curl nmap
+
+    # 1. HTTP (expect: 200 OK)
+    curl -I http://UBUNTU_IP/
+
+    # 2. SSH (type "yes" if asked, enter Ubuntu password, then type "exit")
+    #    (Repeating 4 times quickly within 1 min should hang on the 4th try)
+    ssh UBUNTU_USER@UBUNTU_IP
+
+    # 3. Ping (expect: 100% packet loss)
+    ping -c 4 UBUNTU_IP
+
+    # 4. Port scan (expect: 22 & 80 open)
+    sudo nmap -sS UBUNTU_IP
+
+------------------------------------------------------------------
+7. LAB TASKS (FOLLOW THIS EXACT ORDER)
+------------------------------------------------------------------
+--- TASK 1: Allow port 8080 ---
+[UBUNTU]
+    sudo iptables -A INPUT -p tcp --dport 8080 -j ACCEPT
+    python3 -m http.server 8080
+[KALI] (while Python server is running on Ubuntu)
+    curl -I http://UBUNTU_IP:8080/
+    # Expect: 200 OK. Then press Ctrl + C on Ubuntu.
+
+--- TASK 2: Block a specific IP ---
+[UBUNTU]
+    sudo iptables -I INPUT 1 -s KALI_IP -j DROP
+[KALI]
+    ping -c 3 UBUNTU_IP
+    curl -I --max-time 5 http://UBUNTU_IP/
+    # Expect: 100% packet loss and timeout.
+[UBUNTU] (unblock Kali, block manual's example IP 192.168.1.100)
+    sudo iptables -D INPUT -s KALI_IP -j DROP
+    sudo iptables -I INPUT 1 -s 192.168.1.100 -j DROP
+
+--- TASK 4: Restrict outgoing SSH to 192.168.1.10 ---
+[UBUNTU]
+    sudo iptables -A OUTPUT -p tcp --dport 22 -d 192.168.1.10 -j ACCEPT
+    sudo iptables -A OUTPUT -p tcp --dport 22 -j DROP
+
+    ssh -o ConnectTimeout=5 test@KALI_IP       # Expect: timed out (blocked)
+    ssh -o ConnectTimeout=5 test@192.168.1.10  # Expect: allowed out
+
+--- TASK 5: Rate limit HTTP to 10 req/min ---
+[UBUNTU]
+    sudo iptables -D INPUT -p tcp --dport 80 -j ACCEPT
+    sudo iptables -A INPUT -p tcp --dport 80 -m limit --limit 10/min --limit-burst 10 -j ACCEPT
+    sudo iptables -A INPUT -p tcp --dport 80 -j DROP
+[KALI]
+    for i in $(seq 1 15); do echo -n "Req $i: "; curl -s -o /dev/null -w "%{http_code}\n" --max-time 2 http://UBUNTU_IP/; done
+    # Expect: first ~10 print 200, rest print 000.
+
+--- TASK 3: Custom LOGGING chain (RUN LAST) ---
+[UBUNTU]
+    sudo iptables -N LOGGING
+    sudo iptables -A INPUT -j LOGGING
+    sudo iptables -A LOGGING -m limit --limit 5/min -j LOG --log-prefix "IPTables-Dropped: "
+    sudo iptables -A LOGGING -j DROP
+
+    sudo tail -f /var/log/syslog | grep "IPTables-Dropped"
+    # If nothing shows after Kali's command, press Ctrl + C and run:
+    # sudo dmesg -w | grep "IPTables-Dropped"
+[KALI] (while Ubuntu is watching logs)
+    curl --max-time 3 http://UBUNTU_IP:9999/
+    # Expect: "IPTables-Dropped:" lines appear on Ubuntu. Press Ctrl + C on Ubuntu.
+
+------------------------------------------------------------------
+8. SAVE, REBOOT & VERIFY
+------------------------------------------------------------------
+[UBUNTU]
+    sudo apt install -y iptables-persistent
+    # Blue screen appears twice -> press Enter on <Yes> both times.
+
+    sudo iptables-save | sudo tee /etc/iptables/rules.v4
+    sudo reboot
+
+After Ubuntu restarts, log in and open Terminal:
+[UBUNTU]
+    sudo iptables -L -v -n                     # Confirm all rules are still there
+[KALI]
+    ping -c 3 UBUNTU_IP                        # Expect: 100% packet loss
+    curl -I http://UBUNTU_IP/                  # Expect: 200 OK

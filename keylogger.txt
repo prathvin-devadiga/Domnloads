@@ -1,0 +1,39 @@
+
+import sys
+import tty
+import termios
+from datetime import datetime
+
+print("\n--- Python Keylogger Lab ---")
+print("Press ESC to stop.\n")
+
+fd = sys.stdin.fileno()
+old_settings = termios.tcgetattr(fd)
+
+try:
+    tty.setraw(fd)
+
+    while True:
+        key = sys.stdin.read(1)
+
+        if key == '\x1b':
+            break
+
+        if key == '\r':
+            name = "ENTER"
+        elif key == '\x7f':
+            name = "BACKSPACE"
+        elif key == ' ':
+            name = "SPACE"
+        elif key.isprintable():
+            name = key
+        else:
+            name = f"KEY ({ord(key)})"
+
+        time = datetime.now().strftime("%H:%M:%S")
+        print(f"\r[{time}] {name} PRESSED", flush=True)
+
+finally:
+    termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
+    print("\n\nKeylogger stopped.")
+

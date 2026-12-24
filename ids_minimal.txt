@@ -1,0 +1,124 @@
+
+
+==================================================================
+TASK 2: SIMPLE IDS USING SNORT AND WIRESHARK
+Works on Kali Linux with Snort 3 and Wireshark installed
+==================================================================
+
+------------------------------------------------------------------
+0. REQUIREMENTS
+------------------------------------------------------------------
+
+    sudo apt update
+    sudo apt install -y snort wireshark
+
+Verify Snort installation:
+
+    snort -V
+
+------------------------------------------------------------------
+1. IDENTIFY NETWORK INTERFACE
+------------------------------------------------------------------
+
+    ip -br addr
+
+Identify the active network interface.
+
+For localhost testing, use the loopback interface: lo.
+
+------------------------------------------------------------------
+2. CREATE A CUSTOM SNORT IDS RULE
+------------------------------------------------------------------
+
+    nano local.rules
+
+Add the following detection rule:
+
+    alert icmp any any -> any any (msg:"ICMP Packet Detected"; sid:1000001; rev:1;)
+
+Save using CTRL+O, Enter, CTRL+X.
+
+This rule detects ICMP packets and generates an alert.
+
+------------------------------------------------------------------
+3. CHECK SNORT CONFIGURATION
+------------------------------------------------------------------
+
+Find the Snort configuration file:
+
+    find /etc -name snort.lua
+
+Check configuration and rule validity (replace the path if needed):
+
+    sudo snort -T -c /etc/snort/snort.lua -R local.rules
+
+------------------------------------------------------------------
+4. START SNORT IDS (FIRST TERMINAL)
+------------------------------------------------------------------
+
+    sudo snort -c /etc/snort/snort.lua -R local.rules -i lo -A alert_fast
+
+Snort starts monitoring ICMP packets on the loopback interface.
+
+Leave Snort running in this terminal.
+
+------------------------------------------------------------------
+5. START WIRESHARK PACKET CAPTURE (SECOND TERMINAL)
+------------------------------------------------------------------
+
+Open Wireshark:
+
+    sudo wireshark
+
+1. Select the lo interface.
+2. Start packet capture.
+3. Enter the following display filter:
+
+    icmp
+
+4. Observe the ICMP packets captured by Wireshark.
+
+------------------------------------------------------------------
+6. GENERATE TEST NETWORK TRAFFIC (THIRD TERMINAL)
+------------------------------------------------------------------
+
+    ping -c 5 127.0.0.1
+
+This generates ICMP request and reply packets.
+
+Observe the Snort terminal for detection alerts and Wireshark
+for captured packets.
+
+Expected Snort alert:
+
+    ICMP Packet Detected
+
+------------------------------------------------------------------
+7. STOP AND VERIFY
+------------------------------------------------------------------
+
+Press CTRL+C in the Snort terminal to stop monitoring.
+
+Stop the Wireshark capture.
+
+Verify Snort installation:
+
+    snort -V
+
+Confirm that:
+- Snort generates alerts for detected ICMP packets.
+- Wireshark displays captured ICMP packets.
+- Network traffic is successfully monitored.
+
+------------------------------------------------------------------
+RESULT
+------------------------------------------------------------------
+
+Successfully implemented a basic Intrusion Detection System using
+Snort and Wireshark. ICMP packets were detected using a custom
+Snort rule, and network traffic was captured and analysed using
+Wireshark.
+
+==================================================================
+END OF TASK 2 GUIDE
+==================================================================

